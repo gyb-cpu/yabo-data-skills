@@ -402,8 +402,12 @@ Get-Item "$env:USERPROFILE\.minimax\skills\pg-function-craft" | Select-Object Li
 ```text
 yabo-data-skills/
   README.md                          本文件：安装、配置和使用说明
+  AGENTS.md                          常驻路由与红线（Agent 先读这个）
   assets/
     yabo-data-skills-hero.svg        README 封面
+  .github/workflows/ci.yml           push/PR 门禁
+  scripts/
+    check.py                         快测 / 全量 / 门禁统一入口
   tests/                             仓库级回归测试
     README.md                        测试职责说明
     test_*.py                        规则文本、脚本契约和发布形态测试
@@ -451,25 +455,17 @@ yabo-data-skills/
 
 ### 本地检查
 
-修改规则或脚本后，在仓库根目录运行：
+仓库提供统一入口 `scripts/check.py`（纯标准库，Python 3.10+），在仓库根目录运行：
 
 ```bash
-python -m unittest discover -s tests -p "test_*.py" -v
+python scripts/check.py --changed   # 快测：按 git 改动挑相关测试，目标 20 秒内
+python scripts/check.py --full      # 重测：仓库根全部回归 + pg 技能契约测试
+python scripts/check.py --gate      # 门禁：重测 + 两个技能的离线自检
 ```
 
-再分别到 `pg-function-craft` 与 `shenergy-dwd-development` 技能根目录运行：
-
-```bash
-python scripts/verify_offline.py --json
-```
-
-以及 `pg-function-craft` 自带契约测试：
-
-```bash
-python -m unittest discover -s skills/pg-function-craft/tests -p "test_*.py" -v
-```
-
-全部通过再提交。测试文件中的 `_red` 是历史命名，当前全部为绿色用例。
+改动到测试的映射、慢测试分层与红线见 [`AGENTS.md`](AGENTS.md)；每条测试锁定什么见
+[`tests/README.md`](tests/README.md)。各技能的离线自检仍是 `python scripts/verify_offline.py --json`
+（在对应技能根目录运行）。全部通过再提交。测试文件中的 `_red` 是历史命名，当前全部为绿色用例。
 
 ## 边界说明
 
