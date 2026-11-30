@@ -17,12 +17,13 @@ python -m unittest discover -s tests -p "test_*.py" -v
 python -m unittest tests.test_reference_consistency_red -v
 ```
 
-当前基线：`208 passed`（仓库根 `tests/`；另有 `skills/pg-function-craft/tests/` 12 passed，Python 3.12）。
+测试数量与耗时以门禁输出为准（`python scripts/check.py --full`）；不要在文档里写死数字。
 
 ## 各文件职责
 
 | 文件 | 锁定内容 |
 |---|---|
+| `test_bootstrap_mode.py` | `README.md`、申能 `SKILL.md` 与 `references/首次开发.md` 的「先判定模式」路由一致，首轮指令能落到正确流程 |
 | `test_reference_consistency_red.py` | `references/00`–`11` 之间的口径一致：冲突优先级只在 `00` 定义一次、`search_path` 写法统一、返回码契约不越界套用、`*author` 不写真实个人 |
 | `test_release_contract_red.py` | 两个 `SKILL.md` 的 semver、`CHANGELOG.md` 契约、README 技能表版本同步，以及 `verify_offline.py` 的版本检查 |
 | `test_structure_deploy_red.py` | 安装形态：必备目录齐全、文档内引用可解析、`description`/目录名/`name` 三者一致 |
@@ -37,10 +38,13 @@ python -m unittest tests.test_reference_consistency_red -v
 | `test_pg_checker_v2.py` | `check_sql_output.py` 与 `verify_output_contract.py` 的误报/漏报修复及高危安全/正确性规则（`REV-S01`–`S04`、`REV-C01`、`INC-07`） |
 | `test_shenergy_scripts.py` | 申能 4 个离线脚本（`verify_offline.py`、`check_shenergy_artifacts.py`、`parse_bi_snapshot.py`、`generate_validation_sql.py`） |
 | `test_skill_handoff_contract.py` | 双技能协同契约（`--kind spec`、DDL/函数 `--spec` 对齐、`--with-pg-checker` 无重叠双层合并、`generate_validation_sql.py --spec`、可移植路径与 Profile） |
+| `test_doc_contract.py` | 职责表覆盖每个 `tests/test_*.py`；两个 `SKILL.md`、README 技能表与封面 SVG 版本一致；`AGENTS.md` 保持路由体量并含 `yabo-dev` 必填条目 |
+| `test_file_size_ratchet.py` | 文件规模棘轮：非冻结代码文件不超过 400 行，冻结清单只允许缩小 |
 
 文件名里的 `_red` 是历史命名，表示这些测试最初写在功能实现之前；现在全部为 GREEN。
 
 ## 修改规则时
 
-改 `SKILL.md` 或 `references/` 后必须重跑全量测试，再在 `pg-function-craft` 与 `shenergy-dwd-development` 技能根目录分别执行
-`python scripts/verify_offline.py --json`。两者都通过才能提交：前者防口径漂移，后者防打包缺件。
+改 `SKILL.md`、`references/` 或技能脚本后，按改动缩圈快测，提交前跑门禁（命令见
+[`AGENTS.md`](../AGENTS.md) §常用入口，这里不再重复抄写）：快测防口径漂移，门禁里的
+`verify_offline.py` 防打包缺件，两者都绿才能提交。
