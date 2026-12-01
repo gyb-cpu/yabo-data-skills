@@ -27,6 +27,7 @@ SKILLS = (
     ROOT / "skills" / "pg-function-craft" / "SKILL.md",
     ROOT / "skills" / "shenergy-dwd-development" / "SKILL.md",
 )
+SHENERGY_RULES = ROOT / "skills" / "shenergy-dwd-development" / "references" / "流程与门禁.md"
 SEMVER = r"\d+\.\d+\.\d+"
 
 
@@ -135,6 +136,26 @@ class DevProfileTest(unittest.TestCase):
             len(dev_profile_lines()),
             12,
             "yabo-dev 小节超过 12 行，常驻规范应保持精简",
+        )
+
+
+class SkillRuleTextTest(unittest.TestCase):
+    """锁定两条容易回退的规则文本：函数双检不得降级，规则文件不留单次案例指纹。"""
+
+    def test_shenergy_func_gate_is_mandatory(self):
+        text = SKILLS[1].read_text(encoding="utf-8")
+        self.assertIn("必须运行一键双检", text, "阶段 5 的双检门禁必须是必做步骤")
+        self.assertNotIn(
+            "推荐运行一键双检",
+            text,
+            "双检门禁不得降级为推荐；与阶段速查表、bootstrap 口径保持一致",
+        )
+
+    def test_rules_have_no_dated_incident_claims(self):
+        text = SHENERGY_RULES.read_text(encoding="utf-8")
+        self.assertIsNone(
+            re.search(r"\d{4}-\d{2}-\d{2}\s*实测", text),
+            "规则文件不得用带日期的单次实测叙述描述平台行为，案例细节放 CHANGELOG",
         )
 
 
