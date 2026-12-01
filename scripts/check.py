@@ -128,7 +128,9 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     ("skills/shenergy-dwd-development/.env.example", frozenset({"test_shenergy_scripts"})),
     (
         "skills/shenergy-dwd-development/scripts/",
-        frozenset({"test_bootstrap_mode", "test_shenergy_scripts", "test_skill_handoff_contract"}),
+        frozenset(
+            {"test_bootstrap_mode", "test_name_norm", "test_shenergy_scripts", "test_skill_handoff_contract"}
+        ),
     ),
     (
         "README.md",

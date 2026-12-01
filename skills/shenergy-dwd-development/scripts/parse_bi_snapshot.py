@@ -25,6 +25,8 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
+import name_norm
+
 ALLOWED_COLUMNS = ("A", "B", "C", "D", "E", "F", "G", "H", "L")
 ALLOWED_SET = set(ALLOWED_COLUMNS)
 IGNORED_COLUMNS = ["I", "J", "K"]
@@ -48,19 +50,8 @@ CELL_REF_RE = re.compile(r"^([A-Z]+)(\d+)$")
 RANGE_REF_RE = re.compile(r"^([A-Z]+)(\d+):([A-Z]+)(\d+)$")
 
 PENDING_EXACT = {
-    "待补充",
-    "待确认",
-    "待定",
-    "暂无",
-    "无",
-    "空",
-    "未命名",
-    "tbd",
-    "todo",
-    "-",
-    "--",
-    "/",
-    "n/a",
+    "待补充", "待确认", "待定", "暂无", "无", "空", "未命名",
+    "tbd", "todo", "-", "--", "/", "n/a",
 }
 
 PENDING_PREFIX_RE = re.compile(r"^(?:待补充|待确认|待定|未命名)(?:[：:（(].*)?$")
@@ -480,10 +471,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"解析快照失败：{exc}", file=sys.stderr)
         return 2
 
+    csv_rows = _build_csv_rows(result["headers"], result["rows"])
+    result["cn_duplicates"] = name_norm.duplicate_cn_groups(csv_rows[1:])
+    result["cn_alias_candidates"] = name_norm.alias_candidate_groups(csv_rows[1:])
+
     out_csv_str: str | None = None
     if args.out_csv:
         csv_path = pathlib.Path(args.out_csv)
-        csv_rows = _build_csv_rows(result["headers"], result["rows"])
         try:
             csv_path.parent.mkdir(parents=True, exist_ok=True)
             with csv_path.open("w", encoding="utf-8", newline="") as fh:

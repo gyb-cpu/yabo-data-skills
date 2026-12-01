@@ -17,6 +17,7 @@ import csv
 import importlib.util
 import io
 import json
+import name_norm
 import pathlib
 import re
 import sys
@@ -1771,6 +1772,7 @@ def check_csv(raw_bytes: bytes) -> tuple[list[dict], list[dict]]:
             f"CSV 表头不符合 12 列契约，期望 {','.join(CSV_HEADER)}，实际 {','.join(header)}（SH-CSV-02）",
         )
 
+    seen_en: dict[tuple[str, str], int] = {}
     for line_no, row in enumerate(rows[1:], start=2):
         if len(row) != 12:
             add_finding(
@@ -1790,6 +1792,10 @@ def check_csv(raw_bytes: bytes) -> tuple[list[dict], list[dict]]:
                 f"第 {line_no} 行「目标表」或「中文名称（BI看）」为空（SH-CSV-03）",
             )
         en_name = row[3].strip()
+        if en_name and en_name != "待确认":
+            first = seen_en.setdefault((row[0].strip(), en_name), line_no)
+            if first != line_no:
+                add_finding(violations, "SH-CSV-06", "error", line_no, f"同一目标表内英文名称重复：{en_name!r}（首次第 {first} 行）（SH-CSV-06）")
         if EXT_COL_PATTERN.match(en_name) or EXT_IN_CODE_PATTERN.search(en_name):
             add_finding(
                 violations,
@@ -1799,6 +1805,11 @@ def check_csv(raw_bytes: bytes) -> tuple[list[dict], list[dict]]:
                 f"第 {line_no} 行英文名称包含预留扩展字段 {en_name!r}，不得进入业务字段对照（SH-CSV-04）",
             )
 
+    for key, lines in name_norm.duplicate_cn_groups(rows[1:]).items():
+        add_finding(
+            violations, "SH-CSV-05", "error", lines[0],
+            f"同一目标表内中文名归一后重复（行 {lines}）：{key}（SH-CSV-05）",
+        )
     violations.sort(key=lambda x: (x["line"], x["rule"]))
     return violations, warnings
 
@@ -2139,26 +2150,14 @@ def main(argv: list[str] | None = None) -> int:
         print(f"读取产物失败：{exc}", file=sys.stderr)
         return 2
 
-    deduplicated: list[dict] = []
+    deduplicated: list[dict] = []  # 两技能规则已无重叠，该兼容键恒为空
     pg_violations: list[dict] = []
     if use_pg_checker and args.kind == "func" and pg_module is not None:
-        sh_rules_present = {v["rule"] for v in violations}
         for v in violations:
             v["source"] = "shenergy-dwd-development"
         pg_violations = pg_module.check_sql(text_for_pg, comma_style=args.comma_style)
         for item in pg_violations:
             pg_rule = item.get("rule", "")
-            covered_by = OVERLAP_RULES.get(pg_rule)
-            if covered_by and covered_by in sh_rules_present:
-                deduplicated.append(
-                    {
-                        "rule": pg_rule,
-                        "covered_by": covered_by,
-                        "line": item.get("line", 1),
-                        "message": item.get("message", ""),
-                    }
-                )
-                continue
             violations.append(
                 {
                     "rule": pg_rule,

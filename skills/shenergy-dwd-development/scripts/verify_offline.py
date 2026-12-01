@@ -37,16 +37,12 @@ REQUIRED_FILES = [
     "references/首次开发.md",
     "scripts/check_shenergy_artifacts.py",
     "scripts/parse_bi_snapshot.py",
+    "scripts/name_norm.py",
     "scripts/generate_validation_sql.py",
     "scripts/verify_offline.py",
 ]
 
-ALLOWED_SCRIPTS = {
-    "scripts/check_shenergy_artifacts.py",
-    "scripts/parse_bi_snapshot.py",
-    "scripts/generate_validation_sql.py",
-    "scripts/verify_offline.py",
-}
+ALLOWED_SCRIPTS = {p for p in REQUIRED_FILES if p.startswith("scripts/")}
 
 FORBIDDEN_PATH_NAMES = {".env", ".env.shenergy", "conf.txt"}
 

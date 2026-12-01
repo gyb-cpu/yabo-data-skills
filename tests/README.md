@@ -38,6 +38,7 @@ python -m unittest tests.test_reference_consistency_red -v
 | `test_pg_checker_v2.py` | `check_sql_output.py` 与 `verify_output_contract.py` 的误报/漏报修复及高危安全/正确性规则（`REV-S01`–`S04`、`REV-C01`、`INC-07`） |
 | `test_shenergy_scripts.py` | 申能 4 个离线脚本（`verify_offline.py`、`check_shenergy_artifacts.py`、`parse_bi_snapshot.py`、`generate_validation_sql.py`） |
 | `test_skill_handoff_contract.py` | 双技能协同契约（`--kind spec`、DDL/函数 `--spec` 对齐、`--with-pg-checker` 无重叠双层合并、`generate_validation_sql.py --spec`、可移植路径与 Profile） |
+| `test_name_norm.py` | BI看 指标名归一（剥文档大纲编号/分隔符）与近名重复闸：`norm_cn`、`duplicate_cn_groups` 边界、`SH-CSV-05`、解析器 `cn_duplicates` |
 | `test_doc_contract.py` | 职责表覆盖每个 `tests/test_*.py`；两个 `SKILL.md`、README 技能表与封面 SVG 版本一致；`AGENTS.md` 保持路由体量并含 `yabo-dev` 必填条目 |
 | `test_file_size_ratchet.py` | 文件规模棘轮：非冻结代码文件不超过 400 行，冻结清单只允许缩小 |
 
