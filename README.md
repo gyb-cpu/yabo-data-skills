@@ -9,7 +9,7 @@
 | Skill | 版本 | 适用任务 | 依赖 |
 |---|---:|---|---|
 | `pg-function-craft` | 0.7.0 | 生成、改写、审查原生 PostgreSQL 12+ 函数、存储过程和触发器函数（按需兼容 GP） | Python 3.10+，只做离线静态检查；支持上游 Profile 上下文 |
-| `shenergy-dwd-development` | 0.5.0 | 按省份、业态开展申能 DWD 口径、探源、DDL、计算、验收和交接；首次开发（bootstrap）与源表同步后开发（full）分模式执行 | 同时安装 `pg-function-craft`；内置 4 个离线脚本（含 Spec 交接、无重叠双检与首次产物检查）；按任务需要访问建表工匠、源库和目标库 |
+| `shenergy-dwd-development` | 0.6.0 | 按省份、业态开展申能 DWD 口径、探源、建表工匠、DDL、计算、验收和交接；首次开发（bootstrap）与源表同步后开发（full）分模式执行 | 同时安装 `pg-function-craft`；内置 6 个离线脚本（含 Spec 交接、无重叠双检、名称归一、平台导出体检与首次产物检查）；按任务需要访问建表工匠、源库和目标库 |
 
 如果只处理 SQL 函数，安装 `pg-function-craft` 即可。要做申能 DWD 开发，两个技能都要安装；`shenergy-dwd-development` 负责业务流程和证据，`pg-function-craft` 负责函数工程与静态检查。
 
@@ -125,7 +125,7 @@ python scripts/verify_offline.py --json
 python scripts/verify_offline.py --json
 ```
 
-它校验必备文件、`SKILL.md`/`CHANGELOG.md` 版本对齐、`.env.example` 无真实凭据、UTF-8/LF 编码、脚本无数据库/网络导入以及文档链接有效。同时确认 Agent 能加载 `shenergy-dwd-development/SKILL.md` 并按需使用 `scripts/` 下的离线脚本（`parse_bi_snapshot.py`、`check_shenergy_artifacts.py`、`generate_validation_sql.py`）；需要访问平台或数据库时，再检查 `.env.shenergy` 和对应授权。
+它校验必备文件、`SKILL.md`/`CHANGELOG.md` 版本对齐、`.env.example` 无真实凭据、UTF-8/LF 编码、脚本无数据库/网络导入以及文档链接有效。同时确认 Agent 能加载 `shenergy-dwd-development/SKILL.md` 并按需使用 `scripts/` 下的离线脚本（`parse_bi_snapshot.py`、`name_norm.py`、`check_platform_export.py`、`check_shenergy_artifacts.py`、`generate_validation_sql.py`）；需要访问平台或数据库时，再检查 `.env.shenergy` 和对应授权。
 
 ### 更新已安装技能
 
@@ -416,10 +416,12 @@ yabo-data-skills/
       SKILL.md
       CHANGELOG.md
       .env.example                   不含凭据的连接配置模板
-      references/                    流程、产物、函数与连接说明
+      references/                    流程、建表工匠操作、产物、函数、首次开发与连接说明
       scripts/
         verify_offline.py            离线完整性与零凭据检查
         parse_bi_snapshot.py         BI看快照离线解析（物理忽略 I/J/K）
+        name_norm.py                 BI看指标中文名归一与近名归组
+        check_platform_export.py     建表工匠字典/字段库导出 CSV 离线体检
         check_shenergy_artifacts.py  Spec / DDL / 函数（含 --with-pg-checker 无重叠双检）/ CSV / 报告 / bootstrap 产物集合校验
         generate_validation_sql.py   编译 / 三层对账 / 抽样 / 缺失 / 血缘 SQL 模板生成（支持 --spec）
     pg-function-craft/

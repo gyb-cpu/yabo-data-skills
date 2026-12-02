@@ -104,6 +104,7 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
                 "test_etl_path_rules",
                 "test_function_contract_rules",
                 "test_sop_coverage_rules",
+                "test_tableforge_sop_rules",
                 "test_timeperiod_conversion_rules",
             }
         ),
@@ -117,6 +118,7 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
                 "test_function_contract_rules",
                 "test_sop_coverage_rules",
                 "test_structure_deploy_red",
+                "test_tableforge_sop_rules",
                 "test_timeperiod_conversion_rules",
             }
         ),
@@ -129,7 +131,14 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
     (
         "skills/shenergy-dwd-development/scripts/",
         frozenset(
-            {"test_bootstrap_mode", "test_name_norm", "test_shenergy_scripts", "test_skill_handoff_contract"}
+            {
+                "test_bootstrap_mode",
+                "test_name_norm",
+                "test_platform_export_checker",
+                "test_shenergy_scripts",
+                "test_skill_handoff_contract",
+                "test_tableforge_sop_rules",
+            }
         ),
     ),
     (

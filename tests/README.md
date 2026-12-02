@@ -40,6 +40,8 @@ python -m unittest tests.test_reference_consistency_red -v
 | `test_skill_handoff_contract.py` | 双技能协同契约（`--kind spec`、DDL/函数 `--spec` 对齐、`--with-pg-checker` 无重叠双层合并、`generate_validation_sql.py --spec`、可移植路径与 Profile） |
 | `test_name_norm.py` | BI看 指标名归一（剥文档大纲编号/分隔符）与近名重复闸：`norm_cn`、`duplicate_cn_groups` 边界、`SH-CSV-05`、解析器 `cn_duplicates` |
 | `test_doc_contract.py` | 职责表覆盖每个 `tests/test_*.py`；两个 `SKILL.md`、README 技能表与封面 SVG 版本一致；`AGENTS.md` 保持路由体量并含 `yabo-dev` 必填条目 |
+| `test_platform_export_checker.py` | 平台导出体检 `check_platform_export.py` 的 `SH-DICT-01`–`06`、`SH-FLD-01`–`05`：模板表头、`|` 拆分逐词校验、编号/分隔符、词根长度、同英文多行、同中文多英文、拆词脱节与缺列告警 |
+| `test_tableforge_sop_rules.py` | 建表工匠端到端 SOP（`references/建表工匠操作.md`）、双向路由、`bootstrap` 白名单边界、反过拟合及 `SKILL.md` description 触发契约 |
 | `test_file_size_ratchet.py` | 文件规模棘轮：非冻结代码文件不超过 400 行，冻结清单只允许缩小 |
 
 文件名里的 `_red` 是历史命名，表示这些测试最初写在功能实现之前；现在全部为 GREEN。

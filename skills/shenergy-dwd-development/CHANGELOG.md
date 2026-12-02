@@ -2,6 +2,16 @@
 
 申能 DWD 开发技能的版本变更记录。版本号与 `SKILL.md` frontmatter 的 `version` 保持一致。
 
+## 0.6.0 — 2026-12-02
+
+新增建表工匠端到端操作手册，补齐平台导出离线体检与脚本缺陷修复，并按 `yabo-skill-create` 优化入口结构与触发边界。
+
+- 新增 `references/建表工匠操作.md`：作为阶段 3 与 `bootstrap` 步骤 3 的唯一操作入口，沉淀 Step 0–6 顺序流程（离线基线体检 → BI看归一中文名 → 字段列表查复用 → 缺失新增字段与补录词根 → 补齐字段信息与回读 → 建表面板 0 未找到并导出原始 DDL → PG 纠偏/转换、列注释强制回写 `BI看` 原文与收尾降级）；区分词根全命中拼名（过核验闸后人工确认复用）与缺词根自动拆词兜底（禁止）；区分人工页面操作与自动化写接口防坑；单源统一 `bootstrap` 与 `full` 的补录记录栏目并明确 `bootstrap` 产物白名单边界。
+- 精简 `references/流程与门禁.md` §3 并清掉残留单次案例指纹，操作细节单源指向 `references/建表工匠操作.md`；§4 兼容建表面板直出 PG DDL 纠偏与 MySQL 方言机械转换；同步 `references/首次开发.md`、`references/产物契约.md` 与 `references/连接配置.md` 双向路由。
+- 优化 `SKILL.md`：精简 `description` 至推荐长度并补齐与 `pg-function-craft` 的负向触发边界；拆分速查表与长段落以提升弱模型可读性。
+- 新增并完善 `scripts/check_platform_export.py`（纯标准库、离线）：覆盖 `SH-DICT-01`~`06` 与 `SH-FLD-01`~`05`——识别平台带括号说明的真实表头、按 `|` 拆分同义词逐词核验并消除分隔符空格误报、新增词根超 4 字告警（`SH-DICT-06`）与缺 `parts` 列显式告警；同步挂接仓库 `check.py` 映射与 `scripts/verify_offline.py`。
+- 新增 `tests/test_platform_export_checker.py` 与 `tests/test_tableforge_sop_rules.py` 回归测试。
+
 ## 0.5.0 — 2026-12-01
 
 把函数双检从「推荐」收紧为「必须」，并清掉规则里的单次案例指纹。
