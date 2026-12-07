@@ -96,39 +96,38 @@ SELECT * FROM tmp_fallback;
 """
 
 CONTRACT_SCOPE_FIXTURE = """
-WITH contract_base AS (
-    SELECT b.contract_id, b.purchaser_unit, b.trade_start_date,
-           b.trade_end_date, max(b.contract_cycle) AS contract_cycle
-    FROM contract_source AS b
-    WHERE b.trade_end_date >= v_start_date
-      AND b.trade_start_date <= v_end_date
-      AND b.purchaser_unit IN (
-          SELECT d.unit_name
-          FROM dim.v_unit_trade AS d
-          WHERE d.type = '售电'
-            AND d.province = '目标省份'
+WITH aux_base AS (
+    SELECT b.agreement_id, b.entity_id, b.effective_start_date,
+           b.effective_end_date, max(b.cycle_code) AS cycle_code
+    FROM aux_agreement_source AS b
+    WHERE b.effective_end_date >= v_start_date
+      AND b.effective_start_date <= v_end_date
+      AND EXISTS (
+          SELECT 1
+          FROM pg_temp.tmp_driver_keys AS k
+          WHERE k.entity_id = b.entity_id
       )
-    GROUP BY b.contract_id, b.purchaser_unit,
-             b.trade_start_date, b.trade_end_date
+    GROUP BY b.agreement_id, b.entity_id,
+             b.effective_start_date, b.effective_end_date
 )
-SELECT c.contract_id, c.contract_cycle
-FROM contract_base AS c
+SELECT c.agreement_id, c.cycle_code
+FROM aux_base AS c
 JOIN target_keys AS k
-  ON k.purchaser_unit = c.purchaser_unit
- AND k.target_date BETWEEN c.trade_start_date AND c.trade_end_date;
+  ON k.entity_id = c.entity_id
+ AND k.target_date BETWEEN c.effective_start_date AND c.effective_end_date;
 """
 
 CONTRACT_SCOPE_GAP_FIXTURE = """
-WITH contract_base AS (
-    SELECT b.contract_id, max(b.contract_cycle) AS contract_cycle
-    FROM contract_source AS b
-    GROUP BY b.contract_id
+WITH aux_base AS (
+    SELECT b.agreement_id, max(b.cycle_code) AS cycle_code
+    FROM aux_agreement_source AS b
+    GROUP BY b.agreement_id
 )
-SELECT c.contract_id
-FROM contract_base AS c
+SELECT c.agreement_id
+FROM aux_base AS c
 JOIN target_keys AS k
-  ON k.purchaser_unit = c.unit_name
- AND k.target_date BETWEEN c.trade_start_date AND c.trade_end_date;
+  ON k.entity_id = c.entity_id
+ AND k.target_date BETWEEN c.effective_start_date AND c.effective_end_date;
 """
 
 
@@ -137,21 +136,20 @@ class EtlPathRuleTests(unittest.TestCase):
         for rule in (
             "PERF-47", "PERF-48", "PERF-49", "PERF-50",
             "PERF-51", "PERF-52", "PERF-53", "PERF-54",
+            "PERF-55", "PERF-56",
         ):
             with self.subTest(rule=rule):
                 self.assertIn(rule, PERF)
         self.assertIn("INC-14", INCREMENTAL)
-        for rule in ("ENG-25", "ENG-26", "ENG-27", "ENG-28", "ENG-29", "ENG-30"):
+        for rule in ("ENG-25", "ENG-26", "ENG-27", "ENG-28", "ENG-29", "ENG-30", "ENG-32"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, ENGINEERING)
-        for rule in ("REV-C15", "REV-C16", "REV-C17", "REV-M11", "REV-M12", "REV-M13"):
+        for rule in ("REV-C15", "REV-C16", "REV-C17", "REV-M11", "REV-M12", "REV-M13", "REV-M15"):
             with self.subTest(rule=rule):
                 self.assertIn(rule, REVIEW)
-        self.assertIn("REV-P11", REVIEW)
-        self.assertIn("REV-P14", REVIEW)
-        self.assertIn("REV-P15", REVIEW)
-        self.assertIn("REV-P16", REVIEW)
-        self.assertIn("REV-P17", REVIEW)
+        for rule in ("REV-P11", "REV-P14", "REV-P15", "REV-P16", "REV-P17", "REV-P18", "REV-P19"):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, REVIEW)
         self.assertIn("读取与物化路径", SKILL)
         self.assertIn("离线样例", SKILL)
 
@@ -203,30 +201,61 @@ class EtlPathRuleTests(unittest.TestCase):
         self.assertIn("REV-C17", REVIEW)
 
     def test_contract_scope_uses_unit_and_effective_period(self) -> None:
-        self.assertIn("purchaser_unit", CONTRACT_SCOPE_FIXTURE)
-        self.assertIn("BETWEEN c.trade_start_date AND c.trade_end_date", CONTRACT_SCOPE_FIXTURE)
-        self.assertIn("b.trade_end_date >= v_start_date", CONTRACT_SCOPE_FIXTURE)
-        self.assertIn("b.trade_start_date <= v_end_date", CONTRACT_SCOPE_FIXTURE)
-        self.assertIn("d.type = '售电'", CONTRACT_SCOPE_FIXTURE)
-        self.assertIn("GROUP BY b.contract_id, b.purchaser_unit", CONTRACT_SCOPE_FIXTURE)
+        self.assertIn("entity_id", CONTRACT_SCOPE_FIXTURE)
+        self.assertIn("BETWEEN c.effective_start_date AND c.effective_end_date", CONTRACT_SCOPE_FIXTURE)
+        self.assertIn("b.effective_end_date >= v_start_date", CONTRACT_SCOPE_FIXTURE)
+        self.assertIn("b.effective_start_date <= v_end_date", CONTRACT_SCOPE_FIXTURE)
+        self.assertIn("EXISTS", CONTRACT_SCOPE_FIXTURE)
+        self.assertIn("GROUP BY b.agreement_id, b.entity_id", CONTRACT_SCOPE_FIXTURE)
         self.assertIn("ENG-29", ENGINEERING)
         self.assertIn("PERF-54", PERF)
+        self.assertIn("半连接", PERF)
         self.assertIn("REV-C16", REVIEW)
         self.assertIn("REV-P17", REVIEW)
 
     def test_contract_scope_gap_fixture_keeps_filters_out_of_aggregate(self) -> None:
-        self.assertIn("GROUP BY b.contract_id", CONTRACT_SCOPE_GAP_FIXTURE)
+        self.assertIn("GROUP BY b.agreement_id", CONTRACT_SCOPE_GAP_FIXTURE)
         self.assertNotIn("v_start_date", CONTRACT_SCOPE_GAP_FIXTURE)
         self.assertNotIn("v_end_date", CONTRACT_SCOPE_GAP_FIXTURE)
-        self.assertNotIn("d.type", CONTRACT_SCOPE_GAP_FIXTURE)
+        self.assertNotIn("EXISTS", CONTRACT_SCOPE_GAP_FIXTURE)
         self.assertIn("外层 `ON`", REVIEW)
-        self.assertIn("聚合前下推", PERF)
+        self.assertIn("聚合前裁剪", PERF)
 
     def test_temp_table_and_column_mapping_contracts_are_registered(self) -> None:
         self.assertIn("数据类型、物化理由/复用位置和生命周期", ENGINEERING)
         self.assertIn("目标列与 `SELECT` 列逐列对应", ENGINEERING)
+        self.assertIn("复杂派生公式", ENGINEERING)
+        self.assertIn("F-03", ENGINEERING)
         self.assertIn("REV-M12", REVIEW)
         self.assertIn("REV-M13", REVIEW)
+
+    def test_union_branch_predicate_pushdown_and_domain_grain_rules(self) -> None:
+        self.assertIn("UNION ALL", PERF)
+        self.assertIn("下推", PERF)
+        self.assertIn("PERF-55", INCREMENTAL)
+        self.assertIn("PERF-56", PERF)
+        self.assertIn("目标主键", PERF)
+        self.assertIn("禁止先降维", PERF)
+        self.assertIn("REV-P18", REVIEW)
+        self.assertIn("REV-P19", REVIEW)
+
+    def test_single_classification_point_and_no_power_domain_fingerprint(self) -> None:
+        self.assertIn("单点归类", ENGINEERING)
+        self.assertIn("重复编写等价 `CASE`", ENGINEERING)
+        self.assertIn("REV-M15", REVIEW)
+        for doc_name, text in (
+            ("SKILL.md", SKILL),
+            ("07-性能优化规则.md", PERF),
+            ("08-PostgreSQL审查规则.md", REVIEW),
+            ("09-工程与函数结构规范.md", ENGINEERING),
+        ):
+            with self.subTest(doc=doc_name):
+                for domain_term in ("合同基础信息", "contract_id", "purchaser_unit"):
+                    self.assertNotIn(
+                        domain_term,
+                        text,
+                        f"pg-function-craft {doc_name} 不应保留业务案例指纹：{domain_term}",
+                    )
 
     def test_sparse_delete_and_rebuild_share_actual_dates(self) -> None:
         changed_dates = {"2026-01-01", "2026-01-03"}

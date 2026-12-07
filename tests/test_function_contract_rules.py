@@ -155,6 +155,36 @@ class FunctionContractRules(unittest.TestCase):
         self.assertIn("ext_1..ext_10", self.flow)
         self.assertIn("扩展字段只作为 DDL 预留列", self.flow)
 
+    def test_dwd_calc_patterns_and_comment_consistency(self):
+        """0.7.0 补入的 DWD 计算函数工程与口径收敛契约必须落位。"""
+        # 1. 过滤下推至 UNION ALL 分支内部
+        self.assertIn("PERF-55", self.func)
+        self.assertIn("UNION ALL", self.flow)
+        # 2. 独立业务域单元先对齐目标主键再平铺关联，且电价不补 0、临时表遵守物化理由
+        self.assertIn("PERF-56", self.func)
+        self.assertIn("平铺 `LEFT JOIN`", self.func)
+        self.assertIn("电价不补 0", self.func)
+        self.assertIn("单次引用优先 CTE", self.func)
+        # 3. 96 点源禁先降采样/降维成 24 点再展开回 96 槽
+        self.assertIn("严禁把 96 点源先降采样", self.func)
+        self.assertIn("PERF-53", self.func)
+        # 4. 合同基础信息表等大辅助表关联前窗口或驱动键半连接裁剪
+        self.assertIn("合同基础信息表", self.func)
+        self.assertIn("半连接裁剪", self.func)
+        self.assertIn("PERF-54", self.func)
+        # 5. 无确认替换禁自造回退源、单点归类、下线字段全链路清理
+        self.assertIn("ENG-28", self.func)
+        self.assertIn("ENG-32", self.func)
+        self.assertIn("单点归类", self.func)
+        self.assertIn("需求确认下线的字段", self.func)
+        self.assertIn("需求确认下线的字段", self.flow)
+        # 6. 复杂派生公式上方写单行中文算式注释 + INSERT/SELECT 中文注释与 DDL/CSV/血缘四方一致
+        self.assertIn("ENG-30", self.func)
+        self.assertIn("复杂派生公式", self.func)
+        self.assertIn("COMMENT ON COLUMN", self.func)
+        self.assertIn("cn_column", self.func)
+        self.assertIn("F-03", self.func)
+
     def test_version_matches_newest_changelog(self):
         """SKILL.md 版本号必须等于 CHANGELOG 最新条目。"""
         changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

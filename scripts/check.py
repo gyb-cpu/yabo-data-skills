@@ -52,6 +52,7 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
         "skills/pg-function-craft/references/",
         frozenset(
             {
+                "test_etl_path_rules",
                 "test_reference_consistency_red",
                 "test_incremental_module_red",
                 "test_sql_output_rules_red",
@@ -63,6 +64,7 @@ RULES: tuple[tuple[str, frozenset[str]], ...] = (
         "skills/pg-function-craft/SKILL.md",
         frozenset(
             {
+                "test_etl_path_rules",
                 "test_reference_consistency_red",
                 "test_release_contract_red",
                 "test_structure_deploy_red",

@@ -145,8 +145,8 @@
 | REV-C12 | 改写改变了签名、返回类型、错误文本形状或返回码语义 | `BLOCKER`（未获批时） | 前后对照 | 保持外部契约；变更需批准并给迁移方案 |
 | REV-C13 | 时间语义混用：`now()`/`transaction_timestamp()` 与 `clock_timestamp()` 不分，`timestamp` 与 `timestamptz` 混用，`date` 与午夜时间戳互转 | `WARNING` | 列类型 + 取值语句 + 比较谓词 | 写明“事务开始时间/真实时钟/日期”的意图；改类型需批准（`REV-C12`） |
 | REV-C14 | 错误靠消息文本分支，或自定义 `SQLSTATE` 未目录化 | `INFO`（调用方依赖文本时 `WARNING`） | 异常文本 + 调用方匹配方式 | 用 `SQLSTATE` 目录（如 `P0001`～`P0999`）；文本只作人类可读信息 |
-| REV-C15 | 无指标文档依据的备用源仍残留在增量推导、临时表、驱动键或注释路径 | `WARNING`；确认会改变结果时 `BLOCKER` | 指标文档、源表引用、驱动键和增量路径对照 | 删除备用源的整条血缘链，不只删最终 `SELECT` |
-| REV-C16 | 合同基础信息未按交易单元和有效期关联/聚合，只按 `contract_id` 全表取最大周期 | `WARNING`；确认跨主体/跨期间串值时 `BLOCKER` | 关联键、有效期列、聚合粒度 | 使用交易单元等值关联和目标日期落在合同有效期内 |
+| REV-C15 | 无口径/指标文档依据的备用源或回退分支仍残留在增量推导、临时表、驱动键或注释路径，或下线指标后残留死 CTE/临时表列 | `WARNING`；确认会改变结果时 `BLOCKER` | 指标文档、源表引用、CTE/临时表列与增量路径对照 | 整链删除无依据回退源与下线指标对应的 CTE、临时表列、投影及注释，不只删最终 `SELECT` |
+| REV-C16 | 带有效期或需去重的辅助维表/协议类表未按业务主体键和有效时间窗口关联/聚合，仅按单据主键全表取极值 | `WARNING`；确认跨主体/跨期间串值时 `BLOCKER` | 关联键、有效期列、聚合粒度 | 使用业务主体键等值关联，并确保目标日期落在有效期内 |
 | REV-C17 | 删除稀疏增量必需的 `v_changed_dates date[]`，或用过度格式校验替代既定日期契约 | `WARNING`；确认漏删/漏建时 `BLOCKER` | `p_flag` 分支、数组使用点、参数契约 | 保留实际变更日期集合；只做必要转换和区间顺序校验 |
 
 补充判断：
@@ -183,8 +183,10 @@
 | REV-P13 | 主源真实 `0` 未阻断备用聚合，或主备短路后丢失备用独有键/冲突规则 | `PERF-49` | `WARNING`；确认结果错误时 `BLOCKER` | `static-risk` |
 | REV-P14 | 单次引用的暂存无物化理由，或可复用结果被重复转存 | `PERF-50` | `WARNING` | `static-risk` + `plan-required` |
 | REV-P15 | 可独立提供目标业务键的源只出现在 `LEFT JOIN` 补列侧，未进入驱动键集合 | `PERF-52` | `WARNING`；确认漏行时 `BLOCKER` | `static-risk` |
-| REV-P16 | 目标粒度转换留到最终层，或最终 `SELECT` 重复执行 24→96 等展开 | `PERF-53` | `WARNING`；确认重复计算或结果异常时 `BLOCKER` | `static-risk` + `plan-required` |
-| REV-P17 | 合同派生表先全表按 `contract_id` 聚合，日期窗口和业务域交易单元过滤只在外层 `ON` 中出现 | `PERF-54` | `WARNING`；确认无关合同被聚合或结果串值时 `BLOCKER` | `static-risk` + `plan-required` |
+| REV-P16 | 目标粒度转换留到最终层、最终 `SELECT` 重复展开，或将已是目标高粒度的源先降维到粗粒度再升维展开 | `PERF-53` | `WARNING`；确认重复计算、精度失真或结果异常时 `BLOCKER` | `static-risk` + `plan-required` |
+| REV-P17 | 大辅助表/去重派生子表在无条件全表 `GROUP BY`/`DISTINCT ON` 后仅在外层 `ON` 过滤，未在聚合前按窗口或驱动键半连接裁剪 | `PERF-54` | `WARNING`；确认无关历史全量聚合或结果串值时 `BLOCKER` | `static-risk` + `plan-required` |
+| REV-P18 | `UNION ALL` / 多源子查询未将水位线、业务日期范围/变更日期集合或类型过滤下推到各分支内部，先全表合并再外层过滤 | `PERF-55` | `WARNING` | `static-risk` + `plan-required` |
+| REV-P19 | 多源宽表未在各自独立源路径对齐目标主键粒度即混连引发扇出风险，或无物化理由为单次引用拆分临时表 | `PERF-56`、`PERF-50` | `WARNING`；确认多对多扇出放大结果时 `BLOCKER` | `static-risk` + `plan-required` |
 
 写法要求：
 
@@ -193,8 +195,8 @@
 - 性能问题不因“既有代码一直这样写”而降级；也不因“新写法更现代”而升级。
 - `REV-P08` 针对的是结论，不是代码：任何“优化”说明都必须带 `README.md` §7 的标签。
 - 多源宽表审查时必须自问：**如果除这张表以外的源在该日期全空，目标表还出数吗？** 对每个仅出现在 `LEFT JOIN` 侧的源，先确认它是否能独立提供完整目标业务键；能提供且未进入驱动集合时，报 `REV-P15`。纯补列源不适用该规则。
-- 固定高粒度目标表还要自问：**24→96 是否已经在各源路径完成，最终层是否只剩统一关联？** 若最终 `SELECT` 仍对多个字段重复 `CASE`/四拆分或再次关联时间维表，报 `REV-P16`。
-- `07-性能优化规则.md` 的规则集可继续扩展（当前已到 `PERF-54`）；`REV-P*` 是最小审查映射，
+- 固定高粒度目标表还要自问：**粒度处理是否已经在各源路径就近完成，最终层是否只剩同粒度平铺关联？** 若源本身已是高粒度却先降维再升维，或最终 `SELECT` 仍对多个字段重复 `CASE`/拆分或再次关联展开维表，报 `REV-P16`。
+- `07-性能优化规则.md` 的规则集可继续扩展（当前已到 `PERF-56`）；`REV-P*` 是最小审查映射，
   不要求为每条 `PERF-xx` 单列一条审查规则。引用新增 `PERF` 规则时，按同类的证据档处理。
 
 ## 6. 结构与可维护性（REV-M）
@@ -213,7 +215,8 @@
 | REV-M10 | ETL 审查缺少函数/执行模式/源表/粒度/物化路径或离线边界核对 | `INFO`（阻碍行为判断时 `WARNING`） | 对应 `PERF-51`、`INC-14`；证据档 `not verified` |
 | REV-M11 | 为 SQL 可直接表达的源存在性检查增加 `to_regclass` 变量，或为简单无映射告警增加无必要计数变量 | `INFO` | 对应 `ENG-25`；证据档 `static-risk` |
 | REV-M12 | 临时表上方缺少数据类型、物化理由/复用位置或生命周期说明 | `INFO`（影响复用或清理判断时 `WARNING`） | 对应 `ENG-27`；证据档 `not verified` |
-| REV-M13 | 宽表 `INSERT` 的目标列与 `SELECT` 列缺少逐列对应注释，难以审查字段顺序 | `INFO` | 对应 `ENG-30`；证据档 `not verified` |
+| REV-M13 | 宽表 `INSERT` 目标列与 `SELECT` 列缺少逐列对应注释，或复杂派生公式（倒扣、加权均价、多段组合等）上方缺少单行算式注释 | `INFO` | 对应 `ENG-30`；注释间隔遵循 `F-03`/`F-30`；证据档 `not verified` |
+| REV-M15 | 同一业务分类/归类条件在多处重复编写等价 `CASE` 分支，未在读取/清洗层单点归类复用 | `INFO`（口径易漂移时 `WARNING`） | 对应 `ENG-32`；证据档 `static-risk` |
 
 ## 7. 方言与版本（REV-D）
 
@@ -354,7 +357,7 @@
 - `references/01-基线规范.md`：安全、正确性、事务、临时表、性能默认值。
 - `references/02-反模式.md`：`AP-01`～`AP-10`、`B-01`～`B-08`。
 - `references/06-SQL排版规范.md`：`F-01`～`F-41`。
-- `references/07-性能优化规则.md`：`PERF-xx`（当前 `PERF-01`～`PERF-54`）与五档证据标签（见 `README.md` 第 7 节）。
+- `references/07-性能优化规则.md`：`PERF-xx`（当前 `PERF-01`～`PERF-56`）与五档证据标签（见 `README.md` 第 7 节）。
 - `references/09-工程与函数结构规范.md`：`ENG-xx`。
 - `references/10-PLpgSQL语法与函数形态.md`：`PLS-xx` 与版本门槛。
 - supabase/agent-skills：<https://github.com/supabase/agent-skills>

@@ -1,6 +1,6 @@
 ---
 name: shenergy-dwd-development
-version: 0.6.0
+version: 0.7.0
 description: 当用户按省份与业态开展申能 DWD 开发、迁移或存量维护时使用，支持 bootstrap（首版 DDL 与函数初稿）、full 与 maintenance 模式，串联 BI看口径、建表工匠、DDL、计算脚本与验收交接。仅编写或审查独立 PostgreSQL 函数时不用于本技能，直接使用 pg-function-craft。
 ---
 
@@ -28,7 +28,7 @@ description: 当用户按省份与业态开展申能 DWD 开发、迁移或存�
 
 ### 不可自行发挥的硬约束
 
-- **时段方向与骨架**：涉及 `timeperiod` 的表须展开为 96 点（24→96 电量 `/4.0`、电价沿用），禁用 `_d24`；时段骨架只能取自 `dim.dim_timeperiod_change`，禁止 `generate_series` 自造（[函数与验收](references/函数与验收.md) §2.1）。
+- **时段方向与骨架**：涉及 `timeperiod` 的表须展开为 96 点（24→96 电量 `/4.0`、电价沿用），禁用 `_d24`，严禁 96 点源先降采样为 24 点再展开回 96 槽；时段骨架只能取自 `dim.dim_timeperiod_change`，禁止 `generate_series` 自造（[函数与验收](references/函数与验收.md) §2.1）。
 - **稀疏增量**：按 `update_time` 水位线收 `date[]` 变化集合，删除与重算同集合，禁止扩成 `min/max` 区间；推导 `v_changed_dates` 时禁止过滤 `deleted = 0`（§2.4）。
 - **返回契约与既有兼容**：新建 DWD 函数用 `RETURNS integer` 返回 `v_rows integer`（`-1参数异常, >=0影响行数`）；既有函数保留 `RETURN -1`、异常包装、头部字段与观测点，不得把 `RETURN -1` 改为 `RAISE EXCEPTION`（§2.3、§2.5、§2.8）。
 - **函数头与排版**：函数头须写在 `AS $function$` 之后、`DECLARE`/`BEGIN` 之前并采用八字段块注释（§2.8）。`pg-function-craft` 的 F-32 只校验同层列表项，不要为过检把跨行表达式压成超长单行。
@@ -79,7 +79,7 @@ description: 当用户按省份与业态开展申能 DWD 开发、迁移或存�
 
 5. **计算脚本（§5）**：
    - **必调协同与双检**：写函数前必调 `pg-function-craft`（传入 `<目标表名>_spec.json` 与 §2.10 Profile）；交付前必须运行一键双检 `scripts/check_shenergy_artifacts.py --kind func --with-pg-checker --spec <spec.json> --json <func.sql>`（联动 `scripts/check_sql_output.py --json`）并留存输出，再做数据库编译验证（`generate_validation_sql.py --kind compile`）。两项检查器为必调项，包外 `sqlglot`/`sqlfluff` 才可选；依赖缺失则阻塞函数阶段。
-   - **实现硬契约**：函数头位于 `AS $function$` 之后（§2.8）；落实参数校验、电价不补零、无源列 `NULL::numeric(20,6)` 与月表 `YYYY-MM` 比较（§2.6、§2.7）；96 点取 `dim.dim_timeperiod_change` 且 24→96 量值守恒；稀疏增量用 `date[]` 且推导不过滤 `deleted = 0`；`p_flag = 0` 不得当全量，首次先跑 `p_flag = 1`。不写 `ext_1`–`ext_10` 及占位列。
+   - **实现硬契约**：函数头位于 `AS $function$` 之后（§2.8）；落实参数校验、电价不补零、无源列 `NULL::numeric(20,6)` 与月表 `YYYY-MM` 比较（§2.6、§2.7）；96 点取 `dim.dim_timeperiod_change` 且 24→96 量值守恒（96 点源直传禁先降维再升维）；过滤下推至 `UNION ALL` 各分支内部，独立业务域单元先对齐目标主键粒度再平铺关联，大辅助表（如合同基础信息表）去重前按窗口或驱动键半连接裁剪；未确认替换禁自造回退源、同一业务分类单点归类、下线字段跨脚本/DDL/血缘全链路清理；复杂派生公式上方写单行中文算式，最终 `INSERT`/`SELECT` 逐列中文注释与 DDL/血缘一致（§2）。稀疏增量用 `date[]` 且推导不过滤 `deleted = 0`；`p_flag = 0` 不得当全量，首次先跑 `p_flag = 1`。不写 `ext_1`–`ext_10` 及占位列。
 6. **运行与回填（§6）**：仅在授权环境执行；重跑前核查覆盖、一对多并备份区间，准备回滚；分别记录部署、事务回滚试跑、首次全量与日常增量结果，不凭返回 0 判成功。
 7. **验收对账（§7）**：按同口径执行总量→分日→分主体三层双向差集对账（期望 0）、24→96 日量守恒、三类抽样（样本不足标 `SAMPLE_NOT_READY`）、缺失五态与幂等检查；可用 `generate_validation_sql.py` 生成模板，未执行标未验证。
 8. **血缘登记（§8）**：核实 `dim.dim_dictionary_blood` 与 `dim.dim_dictionary_blood2` 实际结构与范围，获授权后成对写入并运行 8 项校验与精确回滚准备，不套用他省历史批次或列数。
