@@ -1,6 +1,6 @@
 ---
 name: pg-function-craft
-version: 0.8.0
+version: 1.0.0
 description: 当用户需要生成、改写或审查 PostgreSQL 函数、存储过程或触发器函数时使用；固定使用已脱敏的通用风格，关注 f_/p_/v_ 命名、函数体内中文八字段头、前置逗号、集合式 SQL、临时表物化理由、日期谓词、默认 SECURITY INVOKER、动态 SQL 绑定与静态性能风险。不连接数据库，不执行 EXPLAIN。
 ---
 
@@ -23,12 +23,14 @@ description: 当用户需要生成、改写或审查 PostgreSQL 函数、存储�
 target_engine: pg12+                 # 默认：pg12+；可选：pg14 | pg16 | gp6.6 | pg9.4
 return_contract: row_count           # 可选：status_code | row_count
 comma_style: leading                 # 可选：leading | trailing
+param_validation: standard           # 默认：standard；上游调度保证非开关参数合法时可传 flag_only
 project_overrides: []                # 可选：显式覆盖的 L4 默认规则编号，如 [ENG-11, ENG-26]
 ```
 
 裁决规则（与 `references/00-风格与边界.md` 第 6 节冲突优先级对齐）：
 
 - **默认基线与显式引擎宣言**：默认按原生 PostgreSQL 12+（`pg12+`）生成或审查，默认不套用 Greenplum 6.6 / PG 9.4 降级约束；PG 13+ 特性（如 `MERGE`、`EXPLAIN (WAL)`、`total_exec_time`）按版本门槛控制；仅当 `target_engine` 显式声明 `gp6.6` 或 `pg9.4` 时启用 `REV-D04`、`PERF-26`、`PERF-46` 及 `07`/`10` 中的 GP 专章与 9.4 交集限制。
+- **`param_validation` 与精简校验**：默认 `standard` 对参与谓词的参数执行常规校验；当上游受控调度通过 `param_validation: flag_only` 声明非开关参数由调度保证合法时，仅校验模式开关参数（如 `p_flag`）并对其余参数直接做必要类型转换，不堆叠格式正则、异常转换块、区间或跨度校验（见 `ENG-26`）。
 - **`project_overrides` 对应第 2 层「项目已确认的书面约定」**：只允许覆盖第 4 层工程或风格默认值（如 `ENG-11`、`ENG-26`、`STYLE-01` 或 `return_contract: row_count`），**不得降低第 1 层（`01-基线规范.md`、`02-反模式.md`）的安全与正确性底线**。
 - **与上游 SOP 协同**：直接消费上游交付的脱敏表级 Spec 与字段映射，不读取连接凭据、`.env` 或平台原始导出。
 
@@ -61,7 +63,7 @@ project_overrides: []                # 可选：显式覆盖的 L4 默认规则�
 - 默认 `SECURITY INVOKER`；必须 `SECURITY DEFINER` 时固定 `search_path` 并限定对象。
 - 动态 SQL：标识符用 `%I` 或白名单，值用 `USING` 或 `%L`，不拼接不可信值。
 - 异常先捕获具体条件；兜底时保留 `SQLSTATE` 并重抛，不用 `WHEN OTHERS THEN NULL`。
-- 生产约定格式的日期参数只做必要转换与开始日期不晚于结束日期检查；保留稀疏增量必需的 `v_changed_dates date[]`。
+- 参数校验按 `param_validation` 控制：默认做必要转换与开始日期不晚于结束日期检查，`flag_only` 模式仅校验模式开关参数并直接做必要类型转换；ETL 计算函数默认不内嵌业务数据质量检查与诊断告警查询（如未映射主体计数告警、`to_regclass` 探测），保留稀疏增量必需的 `v_changed_dates date[]`、无变更空集合早退及计算内 `nullif`/`WHERE` 过滤。
 - 每张临时表上方写明数据类型、物化理由/复用位置和生命周期；无指标文档依据的备用源与已下线指标须从增量、CTE、临时表、驱动键、落表投影和注释中整链删除；同一业务分类只在一处归类复用，不多处重复 `CASE`。
 - 大辅助表或需去重/带有效期的派生表在聚合前须按窗口或驱动键半连接裁剪，并按业务主体键与有效期精确关联；宽表 `INSERT` 目标列与 `SELECT` 列逐列附字段注释（≥2 空格分隔，不做多空格对齐），复杂派生公式上方用单行注释写出算式。
 

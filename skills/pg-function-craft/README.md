@@ -106,7 +106,7 @@ static-risk | inferred | plan-required | workload-required | not verified
 - 稀疏变更是否按实际日期/月集合覆盖，DELETE 与重建是否共用集合；
 - 主源有效值（含真实 0）是否阻断对应备用聚合，是否保留备用独有键与冲突规则；
 - 是否在低粒度复用公共关联；固定高粒度目标表是否由各源就近完成粒度处理（粗粒度前置展开、已是高粒度源直接直传，禁先降维再升维），最终只做同粒度平铺关联；单次转存的临时表是否有物化理由；
-- 是否为 SQL 可直接表达的源存在性检查增加 `to_regclass` 变量或无必要计数变量；是否保留 `v_changed_dates date[]`；
+- 是否在计算函数内嵌了业务数据质量检查或诊断告警查询（如 `to_regclass` 探测、未映射主体计数告警等）；参数校验是否匹配调用上下文 `param_validation`（`flag_only` 仅校验模式开关参数）；是否保留 `v_changed_dates date[]` 与无变更空集合早退；
 - 无指标文档依据的备用源与已下线指标是否从增量推导、CTE、临时表、驱动键、落表投影和注释中整链删除；同一业务分类是否只在读取/清洗层单点归类复用；宽表目标列与 `SELECT` 列是否逐列注释对应且复杂派生公式上方带单行算式注释；
 - DELETE 范围是否与重建范围一致；
 - 动态 SQL 是否可参数化；
@@ -160,7 +160,7 @@ tests/test_output_contract_modes.py 输出契约回归测试
 
 本目录不携带个人样例、风格档案、数据库连接信息或导出元数据。
 
-当前技能版本：`0.8.0`。默认目标引擎基线为原生 PostgreSQL 12+（`pg12+`），支持通过 `SKILL.md`「调用上下文（Profile）」由上游 SOP 显式声明目标引擎（`target_engine`，含可选 `gp6.6` / `pg9.4`）、返回契约（`return_contract`）、逗号约定与项目覆盖项；变更记录见 `CHANGELOG.md`。
+当前技能版本：`1.0.0`。默认目标引擎基线为原生 PostgreSQL 12+（`pg12+`），支持通过 `SKILL.md`「调用上下文（Profile）」由上游 SOP 显式声明目标引擎（`target_engine`，含可选 `gp6.6` / `pg9.4`）、返回契约（`return_contract`）、逗号约定、参数校验级别（`param_validation: standard | flag_only`）与项目覆盖项；变更记录见 `CHANGELOG.md`。
 
 `00`、`01` 与 `05` 的条目没有编号，按“文件名 + 小节名”引用（如“`00-风格与边界.md` 的
 冲突优先级”）；`04` 的条目使用 `STYLE-01`…`STYLE-10`。

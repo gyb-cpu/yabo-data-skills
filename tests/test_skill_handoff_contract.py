@@ -154,26 +154,10 @@ BEGIN
     IF p_flag IS NULL OR p_flag NOT IN (0, 1) THEN
         RETURN -1;
     END IF;
-    IF p_lookback_days IS NULL OR p_lookback_days < 0 THEN
-        RETURN -1;
-    END IF;
 
     IF p_flag = 1 THEN
-        IF p_start_date IS NULL
-           OR p_end_date IS NULL
-           OR p_start_date !~ '^\\d{4}-\\d{2}-\\d{2}$'
-           OR p_end_date !~ '^\\d{4}-\\d{2}-\\d{2}$' THEN
-            RETURN -1;
-        END IF;
         v_start_date := p_start_date::date;
         v_end_date := p_end_date::date;
-        IF v_start_date > v_end_date THEN
-            RETURN -1;
-        END IF;
-        IF (v_end_date - v_start_date) > 92 THEN
-            RAISE EXCEPTION '日期跨度超过 92 天'
-                USING ERRCODE = '22023';
-        END IF;
 
         DELETE FROM dwd.dwd_elec_settlement_d96
         WHERE
@@ -610,7 +594,7 @@ class SkillBoundaryDocContractTest(unittest.TestCase):
     def test_pg_skill_documents_invocation_profile(self):
         text = (PG_SKILL / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("调用上下文（Profile）", text)
-        for key in ("target_engine", "return_contract", "comma_style", "project_overrides"):
+        for key in ("target_engine", "return_contract", "comma_style", "param_validation", "project_overrides"):
             self.assertIn(key, text)
 
 

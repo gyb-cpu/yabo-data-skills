@@ -32,30 +32,29 @@ class SopCoverageRules(unittest.TestCase):
         cls.flow = FLOW_DOC.read_text(encoding="utf-8")
         cls.skill = SKILL_MD.read_text(encoding="utf-8")
 
-    # --- §2.6 参数校验 ---
+    # --- §2.6 参数校验与函数体精简边界 ---
 
     def test_parameter_validation_section_exists(self):
-        self.assertIn("2.6 参数校验与返回码", self.func)
+        self.assertIn("2.6 参数校验、返回码与函数体精简边界", self.func)
 
-    def test_p_flag_range_validated(self):
-        self.assertIn("p_flag", self.func)
+    def test_p_flag_only_validation_contract(self):
+        self.assertIn("只校验 `p_flag`", self.func)
         self.assertIn("(0, 1)", self.func)
+        self.assertIn("只校验 `p_flag`", self.flow)
+        self.assertIn("只校验 `p_flag`", self.skill)
 
-    def test_lookback_days_validated(self):
-        self.assertIn("p_lookback_days", self.func)
-        self.assertIn("< 0", self.func)
+    def test_extra_param_checks_and_92day_guard_removed(self):
+        self.assertIn("取消其余参数校验", self.func)
+        self.assertIn("92 天", self.func)
+        self.assertIn("param_validation: flag_only", self.func)
 
-    def test_date_format_validated(self):
-        self.assertIn(r"^\d{4}-\d{2}-\d{2}$", self.func)
-
-    def test_inverted_range_validated(self):
-        self.assertIn("区间倒置", self.func)
-        self.assertIn("v_start_date > v_end_date", self.func)
-
-    def test_span_guard_raises_22023(self):
-        self.assertIn("> 92", self.func)
-        self.assertIn("22023", self.func)
-        self.assertIn("92", self.flow)
+    def test_no_business_data_diagnostics_in_calc_func_with_explicit_keeps(self):
+        self.assertIn("禁止在计算函数内编写业务数据检验判断", self.func)
+        self.assertIn("RAISE WARNING", self.func)
+        self.assertIn("to_regclass", self.func)
+        self.assertIn("空集合早退", self.func)
+        self.assertIn("nullif", self.func)
+        self.assertIn("空集合早退", self.flow)
 
     def test_return_codes_documented(self):
         self.assertIn("`-1` 参数非法", self.func)

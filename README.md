@@ -8,8 +8,8 @@
 
 | Skill | 版本 | 适用任务 | 依赖 |
 |---|---:|---|---|
-| `pg-function-craft` | 0.8.0 | 生成、改写、审查原生 PostgreSQL 12+ 函数、存储过程和触发器函数（按需兼容 GP） | Python 3.10+，只做离线静态检查；支持上游 Profile 上下文 |
-| `shenergy-dwd-development` | 0.7.0 | 按省份、业态开展申能 DWD 口径、探源、建表工匠、DDL、计算、验收和交接；首次开发（bootstrap）与源表同步后开发（full）分模式执行 | 同时安装 `pg-function-craft`；内置 6 个离线脚本（含 Spec 交接、无重叠双检、名称归一、平台导出体检与首次产物检查）；按任务需要访问建表工匠、源库和目标库 |
+| `pg-function-craft` | 1.0.0 | 生成、改写、审查原生 PostgreSQL 12+ 函数、存储过程和触发器函数（按需兼容 GP） | Python 3.10+，只做离线静态检查；支持上游 Profile 上下文 |
+| `shenergy-dwd-development` | 1.0.0 | 按省份、业态开展申能 DWD 口径、探源、建表工匠、DDL、计算、验收和交接；首次开发（bootstrap）与源表同步后开发（full）分模式执行 | 同时安装 `pg-function-craft`；内置 6 个离线脚本（含 Spec 交接、无重叠双检、名称归一、平台导出体检与首次产物检查）；按任务需要访问建表工匠、源库和目标库 |
 
 如果只处理 SQL 函数，安装 `pg-function-craft` 即可。要做申能 DWD 开发，两个技能都要安装；`shenergy-dwd-development` 负责业务流程和证据，`pg-function-craft` 负责函数工程与静态检查。
 

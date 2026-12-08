@@ -195,10 +195,15 @@ class EtlPathRuleTests(unittest.TestCase):
         self.assertIn("无指标文档依据", ENGINEERING)
         self.assertIn("REV-C15", REVIEW)
 
-    def test_sparse_dates_are_not_replaced_by_format_validation(self) -> None:
+    def test_sparse_dates_and_flag_only_profile_boundary(self) -> None:
         self.assertIn("v_changed_dates date[]", ENGINEERING)
         self.assertIn("开始日期不晚于结束日期", ENGINEERING)
+        self.assertIn("param_validation: flag_only", ENGINEERING)
+        self.assertIn("param_validation", SKILL)
+        self.assertIn("空集合早退", ENGINEERING)
+        self.assertIn("不内嵌业务数据质量检查", ENGINEERING)
         self.assertIn("REV-C17", REVIEW)
+        self.assertIn("REV-M11", REVIEW)
 
     def test_contract_scope_uses_unit_and_effective_period(self) -> None:
         self.assertIn("entity_id", CONTRACT_SCOPE_FIXTURE)

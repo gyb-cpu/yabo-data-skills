@@ -1243,7 +1243,7 @@ def _check_single_function(
     # SH-FN-05: INSERT INTO (...) SELECT ... column count equality
     _check_insert_select_alignment(body_raw, body_code, body_line_offset, violations)
 
-    # SH-FN-06: standard p_flag validation unless --legacy
+    # SH-FN-06: p_flag-only validation unless --legacy (v1.0.0 contract)
     if not eff_legacy and re.search(r"(?i)\bp_flag\b", signature):
         fn_line = base_line_offset + (line_of(segment, sig_match.start()) if sig_match else 1)
         missing_checks: list[str] = []
@@ -1256,18 +1256,8 @@ def _check_single_function(
         )
         if not has_pflag_check:
             missing_checks.append("p_flag 合法性校验")
-        if not re.search(
-            r"(?is)\bp_lookback_days\s*<\s*0\b|\b0\s*>\s*p_lookback_days\b",
-            body_code,
-        ):
-            missing_checks.append("p_lookback_days < 0 校验")
         if not re.search(r"(?is)\bRETURN\s+-1\b", body_code):
             missing_checks.append("参数异常 RETURN -1")
-        if eff_grain == "day":
-            has_span = bool(re.search(r"(?:>\s*92\b|>=\s*93\b)", body_code))
-            has_22023 = bool(re.search(r"'22023'", body_no_comments))
-            if not has_span or not has_22023:
-                missing_checks.append("日表跨度 > 92 天抛 ERRCODE = '22023'")
         if missing_checks:
             add_finding(
                 violations,

@@ -134,7 +134,7 @@
 | REV-C01 | `WHEN OTHERS` 把错误变成 NULL/空结果/提示/假成功 | `BLOCKER` | 展示 handler 与返回路径 | 只捕获可恢复条件；兜底用 `RAISE;` 重抛 |
 | REV-C02 | 捕获后丢失 `SQLSTATE`、出错语句、参数上下文 | `WARNING` | handler 文本 | `GET STACKED DIAGNOSTICS`；`RAISE ... USING ERRCODE` |
 | REV-C03 | volatility 与实际行为不符（读表/时间/随机却 `IMMUTABLE`） | `BLOCKER`（确定误标）；否则 `WARNING` | 函数体依赖 + 声明 | 改 `VOLATILE`/`STABLE`；`IMMUTABLE` 仅在可证明时 |
-| REV-C04 | 参与谓词的参数未校验 NULL/空串/区间倒置 | `WARNING` | 入口分支 + 头部契约 | 显式校验；失败返回约定错误码并说明原因 |
+| REV-C04 | 参与谓词的参数未校验 NULL/空串/区间倒置（`param_validation: flag_only` 受控调度模式下仅核对模式开关参数校验） | `WARNING` | 入口分支 + 头部契约 + 调用 Profile | 显式校验；`flag_only` 模式仅校验开关参数并直接做必要转换 |
 | REV-C05 | 把 0 行当成功或失败条件 | `WARNING` | `ROW_COUNT`/返回路径 | 用 `GET DIAGNOSTICS` 或落表后计数；0 行可合法 |
 | REV-C06 | `DELETE`/`TRUNCATE` 范围大于可重建范围 | `BLOCKER` | 删除谓词 + 插入来源 + 业务键 | 带谓词；整表刷新显式声明范围与恢复边界 |
 | REV-C07 | 临时表同会话重入/残留/命名冲突 | `WARNING` | 建表/清理路径 + 调用模式 | `ON COMMIT DROP` 或显式 `DROP`；业务前缀 |
@@ -147,7 +147,7 @@
 | REV-C14 | 错误靠消息文本分支，或自定义 `SQLSTATE` 未目录化 | `INFO`（调用方依赖文本时 `WARNING`） | 异常文本 + 调用方匹配方式 | 用 `SQLSTATE` 目录（如 `P0001`～`P0999`）；文本只作人类可读信息 |
 | REV-C15 | 无口径/指标文档依据的备用源或回退分支仍残留在增量推导、临时表、驱动键或注释路径，或下线指标后残留死 CTE/临时表列 | `WARNING`；确认会改变结果时 `BLOCKER` | 指标文档、源表引用、CTE/临时表列与增量路径对照 | 整链删除无依据回退源与下线指标对应的 CTE、临时表列、投影及注释，不只删最终 `SELECT` |
 | REV-C16 | 带有效期或需去重的辅助维表/协议类表未按业务主体键和有效时间窗口关联/聚合，仅按单据主键全表取极值 | `WARNING`；确认跨主体/跨期间串值时 `BLOCKER` | 关联键、有效期列、聚合粒度 | 使用业务主体键等值关联，并确保目标日期落在有效期内 |
-| REV-C17 | 删除稀疏增量必需的 `v_changed_dates date[]`，或用过度格式校验替代既定日期契约 | `WARNING`；确认漏删/漏建时 `BLOCKER` | `p_flag` 分支、数组使用点、参数契约 | 保留实际变更日期集合；只做必要转换和区间顺序校验 |
+| REV-C17 | 删除稀疏增量必需的 `v_changed_dates date[]`/无变更空集合早退，或堆叠超出调用上下文约定的冗余参数格式/范围/跨度校验（如 `param_validation: flag_only` 下仍校验非开关参数） | `WARNING`；确认漏删/漏建时 `BLOCKER` | `p_flag` 分支、数组使用点、参数契约与 Profile | 保留实际变更日期集合与空集合早退；按 `param_validation` 仅保留必需校验 |
 
 补充判断：
 
@@ -213,7 +213,7 @@
 | REV-M08 | 只授对象权限、未授 schema `USAGE`，或未来对象未设默认权限 | `WARNING` | `USAGE` 与 `SELECT`/`EXECUTE` 必须同时具备；`ALTER DEFAULT PRIVILEGES` 按需 |
 | REV-M09 | 命名与项目约定冲突（外部来源建议 `fn_*`/`pr_*`，本技能可能用 `f_*`/`p_*`） | `INFO` | 命名是风格，不是安全；以项目书面约定为准，不因外部来源改名 |
 | REV-M10 | ETL 审查缺少函数/执行模式/源表/粒度/物化路径或离线边界核对 | `INFO`（阻碍行为判断时 `WARNING`） | 对应 `PERF-51`、`INC-14`；证据档 `not verified` |
-| REV-M11 | 为 SQL 可直接表达的源存在性检查增加 `to_regclass` 变量，或为简单无映射告警增加无必要计数变量 | `INFO` | 对应 `ENG-25`；证据档 `static-risk` |
+| REV-M11 | 在 ETL 计算函数内嵌业务数据质量检验或诊断告警查询（如 `to_regclass` 存在性探测、未映射主体 `count(*)` + `RAISE WARNING`、结果行数/完整性自检等） | `INFO` | 对应 `ENG-25`；数据质量核查应交外部验收脚本，保留增量空集合早退与计算内 `nullif`/`WHERE` 过滤；证据档 `static-risk` |
 | REV-M12 | 临时表上方缺少数据类型、物化理由/复用位置或生命周期说明 | `INFO`（影响复用或清理判断时 `WARNING`） | 对应 `ENG-27`；证据档 `not verified` |
 | REV-M13 | 宽表 `INSERT` 目标列与 `SELECT` 列缺少逐列对应注释，或复杂派生公式（倒扣、加权均价、多段组合等）上方缺少单行算式注释 | `INFO` | 对应 `ENG-30`；注释间隔遵循 `F-03`/`F-30`；证据档 `not verified` |
 | REV-M15 | 同一业务分类/归类条件在多处重复编写等价 `CASE` 分支，未在读取/清洗层单点归类复用 | `INFO`（口径易漂移时 `WARNING`） | 对应 `ENG-32`；证据档 `static-risk` |

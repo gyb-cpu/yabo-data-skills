@@ -129,25 +129,10 @@ BEGIN
     IF p_flag IS NULL OR p_flag NOT IN (0, 1) THEN
         RETURN -1;
     END IF;
-    IF p_lookback_days IS NULL OR p_lookback_days < 0 THEN
-        RETURN -1;
-    END IF;
 
     IF p_flag = 1 THEN
-        IF p_start_date IS NULL OR p_end_date IS NULL
-           OR p_start_date !~ '^\\d{4}-\\d{2}-\\d{2}$'
-           OR p_end_date !~ '^\\d{4}-\\d{2}-\\d{2}$' THEN
-            RETURN -1;
-        END IF;
         v_start_date := p_start_date::date;
         v_end_date := p_end_date::date;
-        IF v_start_date > v_end_date THEN
-            RETURN -1;
-        END IF;
-        IF (v_end_date - v_start_date) > 92 THEN
-            RAISE EXCEPTION '日期跨度超过 92 天，请改用 p_flag = 1 分批执行'
-                USING ERRCODE = '22023';
-        END IF;
 
         DELETE FROM dwd.dwd_elec_settlement_d96
         WHERE target_date >= v_start_date
@@ -262,9 +247,6 @@ DECLARE
     v_changed_months varchar[];
 BEGIN
     IF p_flag IS NULL OR p_flag NOT IN (0, 1) THEN
-        RETURN -1;
-    END IF;
-    IF p_lookback_days IS NULL OR p_lookback_days < 0 THEN
         RETURN -1;
     END IF;
 
@@ -717,20 +699,21 @@ class CheckShenergyArtifactsTest(unittest.TestCase):
         rc_ok, payload_ok = self._check("func", tricky)
         self.assertEqual(rc_ok, 0, payload_ok)
 
-    def test_func_sh_fn_06_pflag_and_92day_guard(self):
-        no_span = _valid_daily_func().replace(
-            "IF (v_end_date - v_start_date) > 92 THEN\n"
-            "            RAISE EXCEPTION '日期跨度超过 92 天，请改用 p_flag = 1 分批执行'\n"
-            "                USING ERRCODE = '22023';\n"
-            "        END IF;",
+    def test_func_sh_fn_06_pflag_only_validation(self):
+        # v1.0.0: p_flag-only passes without lookback/92-day checks
+        rc_ok, payload_ok = self._check("func", _valid_daily_func())
+        self.assertEqual(rc_ok, 0, payload_ok)
+
+        no_pflag = _valid_daily_func().replace(
+            "IF p_flag IS NULL OR p_flag NOT IN (0, 1) THEN\n        RETURN -1;\n    END IF;",
             "",
         )
-        rc, payload = self._check("func", no_span)
+        rc, payload = self._check("func", no_pflag)
         self.assertEqual(rc, 1)
         self.assertIn("SH-FN-06", {v["rule"] for v in payload["violations"]})
 
-        no_lookback = _valid_daily_func().replace("p_lookback_days < 0", "FALSE")
-        rc2, payload2 = self._check("func", no_lookback)
+        no_ret = _valid_daily_func().replace("RETURN -1;", "RETURN 0;")
+        rc2, payload2 = self._check("func", no_ret)
         self.assertEqual(rc2, 1)
         self.assertIn("SH-FN-06", {v["rule"] for v in payload2["violations"]})
 

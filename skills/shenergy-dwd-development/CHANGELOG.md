@@ -2,6 +2,16 @@
 
 申能 DWD 开发技能的版本变更记录。版本号与 `SKILL.md` frontmatter 的 `version` 保持一致。
 
+## 1.0.0 — 2026-12-08
+
+不兼容契约变更：收缩计算函数入口参数校验为仅校验 `p_flag`，取消其余参数校验及 92 天跨度保护，并明确计算函数内不编写业务数据质量诊断判断。
+
+- `references/函数与验收.md`（§2.6、§2.10）、`references/流程与门禁.md`（§5）与 `SKILL.md`：
+  - 入口参数校验收敛为仅校验 `p_flag`（`IS NULL` 或不在 `(0, 1)` 时 `RETURN -1`），`p_flag = 1` 直接对日期参数做必要类型转换；取消 `p_lookback_days` 判空/负数、日期非空/正则校验、日期转换 `EXCEPTION` 捕获、`v_start_date > v_end_date` 区间倒置及日表跨度 `> 92` 天抛 `ERRCODE = '22023'`；
+  - 禁止在计算函数体内编写业务数据质量检查与诊断告警（如未映射主体 `count(*)` + `RAISE WARNING`、源表 `to_regclass` 存在性探测、行数/完整性自检等，统一移交阶段 7 验收/对账 SQL）；明确保留两类运行/计算必需项：① `p_flag = 0` 增量无变更日期空集合早退（`RETURN 0`）；② SQL 表达式内防除零 `nullif(..., 0)` 与 `WHERE` 业务过滤条件；
+  - §2.10 交接 Profile 显式传入 `param_validation: flag_only` 对齐 `pg-function-craft` 1.0.0。
+- `scripts/check_shenergy_artifacts.py`（`SH-FN-06`）：移除对 `p_lookback_days < 0` 与 `> 92` 天抛 `'22023'` 的强制检查，仅检查 `p_flag` 合法性与 `RETURN -1`。
+
 ## 0.7.0 — 2026-12-07
 
 沉淀 DWD 计算函数多业务域组装、口径收敛、下线整链清理与中文注释四方一致规范，并与 `pg-function-craft` 0.8.0 对齐通用规则边界。

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.0 — 2026-12-08
+
+引入调用上下文参数校验级别（`param_validation`）并收紧 ETL 计算函数不内嵌业务数据质量诊断查询的工程契约。
+
+- `SKILL.md`、「调用上下文（Profile）」与 `references/04-固定风格.md`、`08-PostgreSQL审查规则.md`（`REV-C04`/`REV-C17`）、`09-工程与函数结构规范.md`（`ENG-26`）：
+  - 新增可选 Profile 字段 `param_validation: standard | flag_only`（默认 `standard`）。当上游受控调度通过 `flag_only` 声明非开关参数由调度保证合法时，函数入口仅校验模式开关参数（如 `p_flag`），非开关参数直接做必要类型转换，不堆叠格式正则、异常捕获转换块、区间倒置或跨度校验；同时明确保留稀疏增量必需的 `v_changed_dates date[]` 与无变更空集合早退。
+- `references/09-工程与函数结构规范.md`（`ENG-25`）与 `references/08-PostgreSQL审查规则.md`（`REV-M11`）：
+  - 将 `ENG-25` 扩展为通用 ETL 工程约束：计算落表函数默认不内嵌业务数据质量检查与诊断告警查询（如 `to_regclass` 存在性探测、未映射主体 `count(*)` + `RAISE WARNING`、结果行数/完整性自检等），此类核查交由外部验收脚本；明确保留两类运行/计算必需项：增量无变更空集合早退（`RETURN 0`）以及 SQL 表达式内防除零 `nullif` 与 `WHERE` 业务过滤。
+- `README.md` 与 `tests/README.md`：同步 `param_validation` 与 `ENG-25`/`ENG-26` 验收条款，版本升至 `1.0.0`。
+
 ## 0.8.0 — 2026-12-07
 
 新增通用 ETL 查询与可维护性规则（谓词下推至分支、独立源路径对齐主键粒度、单点归类、复杂派生公式算式注释），并对既有 `PERF-53`/`PERF-54`/`ENG-29` 去案例指纹泛化。
